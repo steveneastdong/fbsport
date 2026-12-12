@@ -9,6 +9,7 @@ import Orders from './Orders.vue'
 import { useFeed } from './useFeed.js'
 import { languages } from './events.js'
 import FeedStatus from '../components/FeedStatus.vue'
+import AccessGate from '../components/AccessGate.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -42,13 +43,14 @@ const root = {
     const merchant = useFeed(() => ({ kind:'merchant', lang }))
     provide('merchant', merchant.data)
     watch(merchant.data, (config,_,cleanup) => {
-      if (config?.h5 && !config.disabled) cleanup(syncProfile())
+      if (config?.h5 && !config.disabled && !config.devicePreferences) cleanup(syncProfile())
     })
     const dictionary = useFeed(() => merchant.data.value?.h5 && !merchant.data.value.disabled &&
       { kind:'dictionary', lang:languages[preferences.lang] })
     provide('dictionary', dictionary.data)
     return () => {
       const config = merchant.data.value
+      if (merchant.error.value === 'Access required') return h(AccessGate, { onSuccess:merchant.refresh })
       if (!config || config.disabled) {
         return h(FeedStatus, { loading: merchant.loading.value, onRefresh: merchant.refresh,
           error: config?.disabled ? 'Channel disabled' : merchant.error.value })

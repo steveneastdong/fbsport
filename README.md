@@ -13,7 +13,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build` writes the FB client to `dist/`. Both `dev` and `preview` run the local gateway. Production hosting must also route `/api/`, WebSocket `/api/live` and proxied `/media/hls/` requests to a backend. The existing `:fb` commands remain available.
+`npm run build` writes the FB client to `dist/`. Both `dev` and `preview` run the local gateway. For [Vercel deployment](docs/FB-API.md#vercel), deploy the repository root so the API functions and media proxy ship alongside the static files. The existing `:fb` commands remain available.
 
 [H5 功能对照与实施记录](docs/H5-GAP-ANALYSIS.md)
 

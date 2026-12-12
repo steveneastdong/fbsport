@@ -104,7 +104,13 @@ export async function readFeed({ kind, ...params }, signal, transport = fetch) {
   })
   const page = await response.json()
   if (!response.ok || !page || page.error) {
+    // The merchant check is the entry point. Clear mounted data on expiry.
+    if (page?.error === 'ACCESS_REQUIRED' && kind !== 'merchant' && typeof window !== 'undefined') {
+      window.location.reload()
+    }
     const messages = new Map([
+      ['ACCESS_REQUIRED', 'Access required'],
+      ['ACCESS_NOT_CONFIGURED', 'Access unavailable'],
       ['NOT_CONFIGURED', 'FB credentials missing'],
       ['H5_NOT_CONFIGURED', 'H5 session missing'],
       ['H5_AUTH', 'H5 session rejected'],

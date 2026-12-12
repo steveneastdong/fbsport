@@ -19,16 +19,16 @@ export async function snapshot(read, params, pages, closed) {
   return {rows,page,total:result.total,more:result.more}
 }
 
-export function mountLive(server, read) {
+export function mountLive(server, read, client = localClient) {
   if (!server || !read) return
   const hub = new WebSocketServer({noServer:true,maxPayload:65536})
   function upgrade(req, socket, head) {
     if (req.url !== streamPath) return
-    if (!req.headers.origin || !localClient(req.headers) || hub.clients.size >= 16) {
+    if (!req.headers.origin || !client(req.headers) || hub.clients.size >= 16) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
-    hub.handleUpgrade(req,socket,head,ws => hub.emit('connection',ws))
+    hub.handleUpgrade(req,socket,head,ws => hub.emit('connection',ws,req.headers))
   }
   server.on('upgrade',upgrade)
   server.once('close', () => {
@@ -36,7 +36,7 @@ export function mountLive(server, read) {
     for (const ws of hub.clients) ws.terminate()
     hub.close()
   })
-  hub.on('connection', ws => {
+  hub.on('connection', (ws, headers) => {
     let timer = setTimeout(() => ws.terminate(),5000)
     const closed = () => ws.readyState !== WebSocket.OPEN
     ws.on('close', () => clearTimeout(timer))
@@ -52,6 +52,7 @@ export function mountLive(server, read) {
       let previous = new Map()
       async function tick() {
         if (closed()) return
+        if (!client(headers)) return ws.close(1008)
         if (ws.bufferedAmount > 2000000) return ws.terminate()
         try {
           const feed = await snapshot(read, sub.params, sub.pages, closed)

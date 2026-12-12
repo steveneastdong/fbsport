@@ -1,4 +1,8 @@
 export default {
+  "Access password": "Mật khẩu truy cập",
+  "Incorrect password": "Mật khẩu không đúng. Vui lòng thử lại.",
+  "Access unavailable": "Không thể xác minh quyền truy cập. Vui lòng thử lại sau.",
+  "Retry logout": "Thử đăng xuất lại",
   "Pin market": "Ghim kèo",
   "Players": "Cầu thủ",
   "Teams": "Đội",

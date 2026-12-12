@@ -1,4 +1,8 @@
 export default {
+  "Access password": "访问密码",
+  "Incorrect password": "访问密码不正确，请重试",
+  "Access unavailable": "暂时无法验证访问权限，请稍后重试",
+  "Retry logout": "退出失败，点击重试",
   "Pin market": "置顶盘口",
   "Players": "球员",
   "Teams": "球队",

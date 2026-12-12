@@ -1,5 +1,5 @@
 export const hlsPrefix = '/media/hls/'
-const localPlaylist = /^\/media\/hls\/[A-Za-z0-9_-]{24}\.m3u8$/
+const localPlaylist = /^\/media\/hls\/(?:\d{1,16}\.m3u8(?:SD|HD)\.)?[\w-]{24}\.m3u8$/
 const hosts = {
   video:['live.vivo155.com'],
   player:['player.on8on8.com'],

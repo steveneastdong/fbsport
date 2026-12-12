@@ -13,6 +13,18 @@
 
 模拟版使用 `npm run dev:demo` 启动，`npm run build:demo` 输出到 `dist-demo/`，通过 `npm run preview:demo` 预览。两种模式使用独立入口，接口版仅保存语言、主题、赔率显示格式和关注的赛事编号，不会加载模拟订单、余额或行情。
 
+## Vercel
+
+Vercel 从仓库根目录执行 `npm run build`，发布 `dist/` 并构建 `api/` 下的函数。`vercel.json` 将 FB 只读接口、登录和 HLS 请求路由到网关，`/api/live` 独立处理 WebSocket。仅上传静态文件会缺少这些服务。
+
+在项目 Environment Variables 中将以下变量作为 Production Secret 保存，修改后重新部署。
+
+- `FB_API_MODE=h5`，`FB_H5_API_ORIGIN` 和 `FB_H5_TOKEN` 来自同一授权会话。
+- `FB_H5_MEDIA_REFERER=web` 使用赛事对应播放页的源地址。
+- `FB_ACCESS_PASSWORD` 使用独立生成的高强度随机密码，至少 20 个字符。配置缺失时服务拒绝访问。密码不加 `VITE_` 前缀，不提交至 Git。
+
+访问密码保护同一份只读会话，持有者也能查看该会话的余额和注单。请仅限授权人员使用。登录成功后，服务端签发 12 小时有效的 Secure、HttpOnly、SameSite=Strict Cookie。首页可退出，变更密码并重新部署可使原域名上的旧会话失效。偏好与收藏保存在当前浏览器。FB 授权过期时需单独更新上游配置并重新部署。
+
 ## H5 数据范围
 
 | 入口 | 本地 POST 路径 | FB H5 POST 路径 | 查询范围 |

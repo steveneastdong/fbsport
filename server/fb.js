@@ -66,23 +66,35 @@ const integer = value => {
   return Number(value)
 }
 
-async function readParams(req) {
+export async function readParams(req) {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new FeedError(415, 'JSON_REQUIRED')
   }
-  const chunks = []
-  let bytes = 0
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    bytes += chunk.length
-    if (bytes > 65536) {
-      req.resume()
-      throw new FeedError(413, 'BODY_TOO_LARGE')
+  let body
+  if ('body' in req) {
+    // Vercel's Node helpers may have already consumed the incoming stream.
+    try {
+      const value = req.body
+      body = Buffer.isBuffer(value) || typeof value === 'string' ? value : JSON.stringify(value)
+    } catch { invalid() }
+    if (!body) invalid()
+    if (Buffer.byteLength(body) > 65536) throw new FeedError(413, 'BODY_TOO_LARGE')
+  } else {
+    const chunks = []
+    let bytes = 0
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      bytes += chunk.length
+      if (bytes > 65536) {
+        req.resume()
+        throw new FeedError(413, 'BODY_TOO_LARGE')
+      }
+      chunks.push(chunk)
     }
-    chunks.push(chunk)
+    body = Buffer.concat(chunks)
   }
   let params
   try {
-    params = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    params = JSON.parse(body)
   } catch {
     invalid()
   }
@@ -101,14 +113,18 @@ function h5Origin(value) {
   return url.origin
 }
 
-export function createGateway(env, transport = fetch) {
+export function createGateway(env, transport = fetch, deployment = null) {
+  const client = deployment?.authorized ?? localClient
   const mode = env.FB_API_MODE?.trim() || 'data'
   const h5 = mode === 'h5'
   const origin = h5Origin(env.FB_H5_API_ORIGIN?.trim())
   const token = env.FB_H5_TOKEN?.trim()
-  const profile = h5 && token && origin && createProfile(origin,token)
+  const profile = !deployment && h5 && token && origin && createProfile(origin,token)
   const referer = env.FB_H5_MEDIA_REFERER?.trim() ?? 'web'
-  const media = h5 && referer ? createMediaProxy(referer,transport) : null
+  const media = h5 && referer ? createMediaProxy(referer,transport, deployment && {
+    key: deployment.mediaKey,
+    detail: matchId => request(matchPaths.detail, { matchId, languageType:'ENG', oddsType:1 }),
+  }) : null
   let sessionRejected = false
   function rejectSession(code) {
     sessionRejected = true
@@ -202,7 +218,7 @@ export function createGateway(env, transport = fetch) {
       if (!h5) return { h5: false }
       const info = await request(path, { languageType })
       if (!info || !Array.isArray(info.sss)) throw new FeedError(502, 'INVALID_DATA')
-      return { h5: true, disabled: info.st === 2, timezone: typeof info.tmz === 'string' ? info.tmz : null, sports: info.sss.filter(validId),
+      return { h5: true, ...(deployment && { devicePreferences:true }), disabled: info.st === 2, timezone: typeof info.tmz === 'string' ? info.tmz : null, sports: info.sss.filter(validId),
         outrights: Array.isArray(info.oss) ? info.oss.filter(validId) : null }
     }
     if (h5 && path === matchPaths.stats) {
@@ -313,7 +329,7 @@ export function createGateway(env, transport = fetch) {
       res.setHeader('Cross-Origin-Resource-Policy','same-origin')
       res.setHeader('X-Content-Type-Options','nosniff')
       res.removeHeader('Access-Control-Allow-Origin')
-      if (!localClient(req.headers) || req.headers['sec-fetch-site'] === 'cross-site' || sessionRejected) {
+      if (!client(req.headers) || req.headers['sec-fetch-site'] === 'cross-site' || sessionRejected) {
         res.statusCode = 403
         return res.end()
       }
@@ -334,9 +350,10 @@ export function createGateway(env, transport = fetch) {
         res.setHeader('Allow', 'POST')
         throw new FeedError(405, 'METHOD_NOT_ALLOWED')
       }
-      if (!localClient(req.headers) || req.headers['x-h5-client'] !== 'fb') {
-        throw new FeedError(403, 'FORBIDDEN')
+      if (!client(req.headers)) {
+        throw deployment ? new FeedError(401, 'ACCESS_REQUIRED') : new FeedError(403, 'FORBIDDEN')
       }
+      if (req.headers['x-h5-client'] !== 'fb') throw new FeedError(403, 'FORBIDDEN')
       const page = await query(url.pathname, await readParams(req))
       res.end(JSON.stringify(page))
     } catch (err) {

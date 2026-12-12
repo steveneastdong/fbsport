@@ -16,6 +16,7 @@ import LeagueCard from '../components/LeagueCard.vue'
 import LeagueFilter from '../components/LeagueFilter.vue'
 import EventCard from './EventCard.vue'
 import FeedStatus from '../components/FeedStatus.vue'
+import { updateAccess } from './access.js'
 import HomeExtras from './HomeExtras.vue'
 
 defineOptions({name: 'Board'})
@@ -25,6 +26,13 @@ const active = ref(true)
 onDeactivated(() => { active.value = false })
 onActivated(() => { active.value = true })
 const merchant = inject('merchant').value
+const logoutFailed = ref(false)
+async function logout() {
+  try {
+    await updateAccess({logout:true})
+    window.location.reload()
+  } catch { logoutFailed.value = true }
+}
 const dictionary = inject('dictionary')
 const h5 = merchant.h5
 const clock = merchantClock(merchant.timezone)
@@ -230,7 +238,10 @@ function setDate(event) {
     <button class="hint" v-if="leagueError" @click="filterOpen = false">{{ $t('League list unavailable') }} ×</button>
     <FeedStatus :streaming="streaming" :notices="notices" :loading="loading || waiting" :updated="updated" :error="waiting ? '' : error" :code="code" @refresh="refresh" />
     <div v-if="h5" class="user-tools">
-      <small>{{ $t(syncState.status === 'synced' ? 'Preferences synced' : syncState.status === 'offline' ? 'Sync unavailable' : 'Syncing') }}</small>
+      <button v-if="merchant.devicePreferences" @click="logout">
+        <Icon name="lock" :size="14"/>{{ $t(logoutFailed ? 'Retry logout' : 'Log out') }}
+      </button>
+      <small v-else>{{ $t(syncState.status === 'synced' ? 'Preferences synced' : syncState.status === 'offline' ? 'Sync unavailable' : 'Syncing') }}</small>
       <button @click="router.push('/orders')">{{ $t('My Bets') }} · {{ $t('Unsettled') }}
         <b>{{ pendingOrders ? (pendingOrders.approximate ? '≈' : '') + pendingOrders.total : '—' }}</b>
         <Icon name="right" :size="13"/>
