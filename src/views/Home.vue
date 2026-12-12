@@ -9,6 +9,7 @@ import { useAppStore } from '../stores/app'
 import { formatLeft, formatTime, outrightFav, ODDS_FORMATS } from '../utils/odds'
 import Icon from '../components/Icon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
+import LeagueCard from '../components/LeagueCard.vue'
 import MatchCard from '../components/MatchCard.vue'
 import AppHeader from '../components/AppHeader.vue'
 import NoticeBar from '../components/NoticeBar.vue'
@@ -278,7 +279,7 @@ const sportIcon = (id) => sports.find((s) => s.id === id)?.icon
 
     <!-- 活动 Banner + 推荐赛事 -->
     <div class="banner-wrap">
-      <NoticeBar tone="cell" />
+      <NoticeBar :notices="store.notices" :unread="!!store.unreadNotices.length" @open="$router.push({ name: 'notices' })" tone="cell" />
       <div ref="banner" class="banner no-scrollbar" @scroll.passive="onBannerScroll">
         <template v-for="s in slides" :key="s.key">
         <div v-if="s.promo" class="slide promo" :style="{ background: s.promo.bg }" @click="openSlide(s)">
@@ -390,17 +391,10 @@ const sportIcon = (id) => sports.find((s) => s.id === id)?.icon
       <template v-else>
       <div v-for="g in groups" :key="g.sport.id" class="sport-group">
         <div class="sg-title"><Icon :name="g.sport.icon" :size="16" /> {{ $t(g.sport.name) }} [{{ g.count }}]</div>
-        <div v-for="lg in g.leagues" :key="lg.key" class="league card">
-          <div class="lg-head" @click="toggleLeague(lg.key)">
-            <TeamLogo :name="lg.name" :size="18" />
-            <span class="ellipsis">{{ $t(lg.name) }}</span>
-            <small v-if="collapsed.has(lg.key)" class="lg-count">{{ lg.matches.length }}</small>
-            <Icon :name="collapsed.has(lg.key) ? 'down' : 'up'" :size="16" class="lg-arrow" />
-          </div>
-          <template v-if="!collapsed.has(lg.key)">
-            <MatchCard v-for="m in lg.matches" :key="m.id" :match="m" />
-          </template>
-        </div>
+        <LeagueCard v-for="lg in g.leagues" :key="lg.key" :name="lg.name" :count="lg.matches.length"
+          :collapsed="collapsed.has(lg.key)" @toggle="toggleLeague(lg.key)">
+          <MatchCard v-for="m in lg.matches" :key="m.id" :match="m" />
+        </LeagueCard>
       </div>
 
       </template>
@@ -717,31 +711,11 @@ const sportIcon = (id) => sports.find((s) => s.id === id)?.icon
 .sg-title :deep(.icon) {
   color: var(--primary);
 }
-.league {
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-.lg-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
-  font-size: 15px;
-  cursor: pointer;
-}
 .lg-badge {
   width: 18px;
   height: 18px;
   border-radius: 5px;
   flex-shrink: 0;
-}
-.lg-count {
-  background: var(--cell);
-  border-radius: 4px;
-  padding: 0 5px;
-  font-size: 12px;
-  color: var(--text-2);
 }
 .lg-arrow {
   margin-left: auto;

@@ -1,11 +1,14 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { createGateway } from './server/fb.js'
+import { mountLive } from './server/live.js'
 
 export default defineConfig(({ mode }) => {
   const fb = mode === 'fb'
   function mount(server) {
-    server.middlewares.use(createGateway(loadEnv(mode, process.cwd(), 'FB_')))
+    const gateway = createGateway(loadEnv(mode, process.cwd(), 'FB_'))
+    server.middlewares.use(gateway)
+    mountLive(server.httpServer, gateway.livePage)
   }
   return {
     plugins: [vue(), fb && { name: 'fb-read-api', configureServer: mount, configurePreviewServer: mount }],

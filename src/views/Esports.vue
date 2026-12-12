@@ -68,7 +68,7 @@ const ml = (m) => m.markets.find((x) => x.id === 'ml').lines[0].sels
 <template>
   <div class="es theme-es">
     <AppHeader />
-    <NoticeBar tone="dark" />
+    <NoticeBar :notices="store.notices" :unread="!!store.unreadNotices.length" @open="$router.push({ name: 'notices' })" tone="dark" />
 
     <div class="tabs-wrap">
       <nav class="tabs no-scrollbar">

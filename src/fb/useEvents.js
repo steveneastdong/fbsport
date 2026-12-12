@@ -1,7 +1,11 @@
-import { ref, shallowRef, watch, onScopeDispose } from 'vue'
+import { ref, shallowRef, watch, onScopeDispose, inject } from 'vue'
 import { readEventPages } from './events.js'
+import { mergeFrame, subscribe } from './live.js'
 
 export function useEvents(query) {
+  const merchant = inject('merchant')
+  const streaming = ref(false)
+  const notices = ref({})
   const rows = shallowRef([])
   const loading = ref(false)
   const more = ref(false)
@@ -13,9 +17,12 @@ export function useEvents(query) {
   let controller
   let timer
   let lastQuery
+  let retrySocketAt = 0
   function cancel() {
     clearTimeout(timer)
     controller?.abort()
+    streaming.value = false
+    notices.value = {}
   }
   async function reload(append = false) {
     cancel()
@@ -27,6 +34,7 @@ export function useEvents(query) {
     controller = new AbortController()
     const { signal } = controller
     let stopPolling = false
+    let subscribed = false
     loading.value = true
     error.value = ''
     code.value = ''
@@ -38,6 +46,34 @@ export function useEvents(query) {
       more.value = data.more
       rows.value = data.rows
       updated.value = Date.now()
+      if (merchant.value.h5 && params.kind !== 'results' && pages <= 6 && !document.hidden && window.WebSocket && Date.now() >= retrySocketAt) {
+        try {
+          subscribe(params,pages,signal, frame => {
+            const merged = mergeFrame(rows.value,frame)
+            rows.value = merged.rows
+            notices.value = merged.notices
+            total.value = frame.total
+            more.value = frame.more
+            pages = frame.page
+            updated.value = Date.now()
+            streaming.value = true
+          }, auth => {
+            streaming.value = false
+            notices.value = {}
+            retrySocketAt = Date.now() + 30000
+            if (!auth && Date.now() - updated.value < 10000) {
+              timer = setTimeout(() => reload(),5000)
+              return
+            }
+            rows.value = []
+            more.value = false
+            updated.value = 0
+            error.value = auth ? 'H5 session rejected' : 'Feed unavailable'
+            if (!auth) timer = setTimeout(() => reload(), 5000)
+          })
+          subscribed = true
+        } catch { /* HTTP refresh remains available when WebSocket is blocked. */ }
+      }
     } catch (err) {
       if (signal.aborted) return
       // Never display stale odds as current, or fall back to the demo store.
@@ -51,7 +87,7 @@ export function useEvents(query) {
     } finally {
       if (!signal.aborted) {
         loading.value = false
-        if (params.kind !== 'results' && !stopPolling) {
+        if (!subscribed && params.kind !== 'results' && !stopPolling) {
           timer = setTimeout(() => reload(), Math.max(15000, pages * 3000))
         }
       }
@@ -75,6 +111,15 @@ export function useEvents(query) {
     pages = 1
     reload()
   }, { immediate: true })
-  onScopeDispose(cancel)
-  return { rows, loading, error, code, updated, total, more, reload }
+  function visibility() {
+    if (!query.value || query.value.kind === 'results') return
+    if (document.hidden) cancel()
+    else reload()
+  }
+  document.addEventListener('visibilitychange',visibility)
+  onScopeDispose(() => {
+    cancel()
+    document.removeEventListener('visibilitychange',visibility)
+  })
+  return { rows, loading, error, code, updated, total, more, reload, streaming, notices }
 }

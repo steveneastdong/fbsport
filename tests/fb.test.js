@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { createGateway, signedPost } from '../server/fb.js'
-import { dateAt, kickoff, normalizeEvent, readPage, readEventPages } from '../src/fb/events.js'
+import { carouselSlides, currencyName, firstMarkets } from '../src/fb/content.js'
+import { dateAt, kickoff, markets, image, normalizeEvent, readFeed, readPage, readEventPages } from '../src/fb/events.js'
+
+import { groupEventsByLeague, groupLeagues, merchantClock, sportsFor } from '../src/fb/board.js'
 
 const config = { FB_MERCHANT_ID: 'unit', FB_MERCHANT_API_SECRET: 'test-only' }
 const event = {
@@ -153,7 +156,7 @@ test('gateway rejects GET, non-JSON, malformed and oversized bodies before forwa
   for (const body of ['', '{', '[]', 'null', '{}']) {
     assert.equal((await client(path, {...post,body})).status,400)
   }
-  assert.equal((await client(path, {...post,body:' '.repeat(4097)})).status,413)
+  assert.equal((await client(path, {...post,body:' '.repeat(65537)})).status,413)
   assert.equal(calls,0)
 })
 
@@ -194,6 +197,7 @@ test('H5 session works without a merchant key and can read lists, details and re
       return ok({records:[{...event,ms:0}],total:1})
     }
     assert.equal(body.type,1)
+    assert.equal(body.orderBy,1)
     assert.equal(body.sportId,3)
     assert.equal(body.isPC,undefined)
     return ok({records:[event],total:1})
@@ -283,4 +287,241 @@ test('H5 esports outright without opposing teams and HTTPS provider badges', () 
   assert.equal(m.home,'League final')
   assert.equal(m.leagueLogo,'https://s.312977.com/league.png')
   assert.equal(normalizeEvent({...event,lg:{na:'League',lurl:'https://example.org/image.png'}}).leagueLogo,'')
+})
+
+test('merchant config exposes only the supported sports, status and timezone', async () => {
+  const client = gatewayFetch(async (url, options) => {
+    assert.equal(url,h5.FB_H5_API_ORIGIN + '/v1/merchant/detail')
+    assert.deepEqual(JSON.parse(options.body), {languageType:'CMN'})
+    return ok({st:1,tmz:'Etc/GMT-7',sss:[3,1,181,1020,null],oss:[1],private:'hidden'})
+  },h5)
+  const info = await readFeed({kind:'merchant',lang:'CMN'},undefined,client)
+  assert.deepEqual(info, {h5:true,disabled:false,timezone:'Etc/GMT-7',sports:[3,1,181,1020],outrights:[1]})
+  const catalog = [{id:1},{id:2},{id:3}]
+  assert.deepEqual(sportsFor(catalog,info,'1').map(s=>s.sid),info.sports)
+  assert.deepEqual(sportsFor(catalog,info,'7').map(s=>s.sid),[1])
+  const midnight = Date.parse('2026-12-12T17:00:00Z')
+  const clock = merchantClock(info.timezone)
+  assert.equal(clock(midnight-1).date,'12-12')
+  assert.deepEqual(clock(midnight),{date:'12-13',time:'00:00',zone:'UTC+7'})
+  assert.deepEqual(await readFeed({kind:'merchant',lang:'CMN'},undefined,gatewayFetch(assert.fail)),{h5:false})
+})
+
+test('stats include full tab and sport totals, zero counts and clickable hot league IDs', async () => {
+  const client = gatewayFetch(async (url, req) => {
+    assert.ok(url.endsWith('/v1/match/statistical'))
+    assert.deepEqual(JSON.parse(req.body),{languageType:'ENG',sportTypes:[2],typeForLeagueStat:2,allLeague:false})
+    return ok({tc:250,sl:[{ty:2,tc:126,ssl:[{sid:164,c:126},{sid:165,c:0}]}],
+      hls:[{id:555,na:'Cup',sid:164,mt:70}]})
+  },h5)
+  assert.deepEqual(await readFeed({kind:'stats',type:2,esports:1,lang:'ENG'},undefined,client),{
+    total:250,tabs:[{type:2,count:126,sports:{164:126,165:0}}],hot:[{id:555,name:'Cup',sid:164,count:70}],
+  })
+})
+
+test('sparse early dates and league IDs reach both league lookup and paginated list filters', async () => {
+  const start = (Math.floor(Date.now()/86400000)+80)*86400000 + 17*3600000
+  const client = gatewayFetch(async (url, req) => {
+    const body = JSON.parse(req.body)
+    if (url.endsWith('/matchCount')) {
+      assert.deepEqual(body,{sportId:1,days:30})
+      return ok({dl:[{bt:start,c:628}]})
+    }
+    assert.equal(body.sportId,1)
+    assert.equal(body.type,4)
+    assert.equal(body.beginTime,start)
+    assert.equal(body.endTime,start+86399999)
+    if (url.endsWith('/getOnSaleLeagues')) {
+      return ok([{sid:1,id:123,na:'Cup',mt:500},{sid:1,id:234,na:'Cup',mt:128}])
+    }
+    assert.ok(url.endsWith('/getList'))
+    assert.deepEqual(body.leagueIds,[234])
+    assert.equal(body.current,2)
+    return ok({total:128,records:[event]})
+  },h5)
+  const scope = {lang:'CMN',sport:1,type:4}
+  const {days} = await readFeed({...scope,kind:'days'},undefined,client)
+  assert.deepEqual(days,[{start,count:628}])
+  const {leagues} = await readFeed({...scope,kind:'leagues',day:start},undefined,client)
+  const groups = groupLeagues(leagues,[{sid:1,name:'Soccer'}])
+  assert.deepEqual(groups[0].leagues.map(l=>l.key),[123,234])
+  const page = await readPage({...scope,kind:'list',day:start,page:2,leagueIds:[234]},undefined,client)
+  assert.equal(page.total,128)
+  assert.equal(page.more,true)
+})
+
+test('all-sports early calendar reads seven daily totals without assuming a particular sport is active', async () => {
+  const client = gatewayFetch(async (url, req) => {
+    if (url.endsWith('/merchant/detail')) return ok({tmz:'Etc/GMT-7'})
+    assert.ok(url.endsWith('/getList'))
+    const body = JSON.parse(req.body)
+    assert.deepEqual(body.sportTypes,[1,2])
+    assert.equal(body.sportId,undefined)
+    assert.equal(body.size,1)
+    assert.equal(body.beginTime % 86400000,17*3600000)
+    return ok({total:1912})
+  },h5)
+  const {days} = await readFeed({kind:'days',lang:'CMN'},undefined,client)
+  assert.equal(days.length,7)
+  assert.equal(days[6].start-days[0].start,6*86400000)
+  assert.equal(days[0].count,1912)
+})
+
+test('global search ignores local filters and pages a single response, parlay uses type 2', async () => {
+  let searches = 0
+  const client = gatewayFetch(async (url,req) => {
+    const body = JSON.parse(req.body)
+    if (url.endsWith('/queryMatchByRecommend')) {
+      searches++
+      assert.deepEqual(body,{languageType:'ZHO',recommend:'Cup',oddsType:1,orderBy:0})
+      return ok(Array.from({length:53},(_,i)=>({...event,id:i+1})))
+    }
+    assert.equal(body.type,2)
+    return ok({total:1,records:[event]})
+  },h5)
+  const search = {...params,kind:'search',keyword:' Cup ',leagueIds:[555]}
+  assert.equal((await readPage(search,undefined,client)).more,true)
+  const page = await readPage({...search,page:2},undefined,client)
+  assert.deepEqual(page.rows.map(r=>r.id),[51,52,53])
+  assert.equal(searches,1)
+  assert.equal((await readPage({...params,type:2},undefined,client)).rows.length,1)
+})
+
+test('invalid search, dates, league identifiers and unknown merchant routes do not reach FB', async () => {
+  let calls = 0
+  const client = gatewayFetch(()=>{calls++},h5)
+  for (const change of [{kind:'search',keyword:'  '},{kind:'search',keyword:'a'.repeat(81)},
+    {day:Date.now()},{type:4,day:1},{orderBy:9},{leagueIds:[]},{leagueIds:[null]},{leagueIds:[{}]},{kind:'days',sport:0}]) {
+    await assert.rejects(readFeed({...params,...change},undefined,client),/unavailable/)
+  }
+  assert.equal((await client('/api/v1/merchant/other',post)).status,404)
+  assert.equal(calls,0)
+})
+
+test('league order groups interleaved and paged events once without merging namesakes', async () => {
+  const fixture = (id,leagueId,sid=3) => ({...event,id,sid,lg:{id:leagueId,na:'Cup'}})
+  const client = gatewayFetch(async (url,req) => {
+    const {current,orderBy} = JSON.parse(req.body)
+    assert.ok(url.endsWith('/getList'))
+    assert.equal(orderBy,1)
+    return ok({total:54,records:current === 1
+      ? [fixture(1,99),fixture(2,10),fixture(3,99)]
+      : [fixture(3,99),fixture(4,99),fixture(5,99,1),fixture(6),fixture(7)]})
+  },h5)
+  const page = await readEventPages({...params,orderBy:1},new AbortController().signal,1,true,[],client)
+  const sections = groupEventsByLeague(page.rows)
+  assert.deepEqual(sections.map(s=>s.events.map(m=>m.id)), [[1,3,4],[2],[5],[6,7]])
+  assert.deepEqual(groupEventsByLeague(page.rows.filter(m=>m.id===4))[0].events.map(m=>m.id),[4])
+})
+
+test('H5 recommendations and banner fallback only expose usable matches and trusted images', async () => {
+  const client = gatewayFetch(async (url,req) => {
+    const body = JSON.parse(req.body)
+    assert.equal(req.method, 'POST')
+    if (url.endsWith('/getBannerMatchList')) {
+      assert.deepEqual(body,{languageType:'CMN',platform:2})
+      return ok([{mid:1234,tms:event.ts,img:{src:'https://outside.example/icon',lk:'https://outside.example'}}])
+    }
+    assert.ok(url.endsWith('/recommendMatchList'))
+    assert.deepEqual(body,{languageType:'CMN',size:20,random:false,oddsType:1})
+    return ok([{...event,vd:{private:true}}, {...event,id:5,ms:0}])
+  },h5)
+  const {banners} = await readFeed({kind:'banners',lang:'CMN'},undefined,client)
+  const rec = await readFeed({kind:'recommendations',lang:'CMN'},undefined,client)
+  assert.equal(rec.records[0].vd,undefined)
+  assert.equal(rec.more,false)
+  assert.equal(carouselSlides(banners,rec.records)[0].image,'')
+  assert.equal(carouselSlides(banners,rec.records)[0].title,'North  vs  South')
+  assert.deepEqual(carouselSlides([],rec.records).map(s=>s.id),[1234])
+  assert.deepEqual(carouselSlides([],[]),[])
+  assert.equal((await readPage({kind:'recommendations',lang:'CMN'},undefined,client)).rows.length,1)
+})
+
+test('headlines and paged notices use sport and language filters and plain text', async () => {
+  const row = {id:'88',ti:'News',co:'First<br/><b>Second</b>',pt:1800000000000}
+  const client = gatewayFetch(async (url,req) => {
+    const body = JSON.parse(req.body)
+    assert.deepEqual(body.sportTypes,[1,2])
+    assert.equal(body.languageType,'ENG')
+    if (url.endsWith('/bulletin/listTop')) return ok([row])
+    assert.ok(url.endsWith('/bulletin/listPage'))
+    assert.equal(body.size,15)
+    return ok({current:body.current,size:15,total:16,records:[row]})
+  },h5)
+  const top = await readFeed({kind:'headlines',lang:'ENG'},undefined,client)
+  assert.equal(top.notices[0].body,'First\nSecond')
+  for (const page of [1,2]) {
+    const response = await readFeed({kind:'notices',page,lang:'ENG'},undefined,client)
+    assert.equal(response.more,page===1)
+    assert.deepEqual(response.notices,top.notices)
+  }
+})
+
+test('balance only returns currency and exact amount, with no cache or account data', async () => {
+  let calls = 0
+  const client = gatewayFetch(async (url,req) => {
+    assert.ok(url.endsWith('/v1/user/base'))
+    assert.deepEqual(JSON.parse(req.body),{languageType:'ENG'})
+    return ok({uid:'private',currencyId:2,cbs:[{cid:1,bl:'20'},{cid:2,bl:++calls+'.0010'}]})
+  },h5)
+  for (const amount of ['1.0010','2.0010']) {
+    const value = await readFeed({kind:'balance',lang:'ENG',uid:'other'},undefined,client)
+    assert.deepEqual(value,{currencyId:2,amount})
+    assert.equal(currencyName(value.currencyId),'USD')
+  }
+  assert.equal(currencyName(200),'USDT')
+  assert.equal(currencyName(1000),'#1000')
+  const invalid = gatewayFetch(async()=>ok({currencyId:2,bl:null}),h5)
+  await assert.rejects(readFeed({kind:'balance',lang:'ENG'},undefined,invalid),/unavailable/)
+})
+
+test('theme and static dictionaries use their exact paths, without forwarding arbitrary markup',async () => {
+  const client = gatewayFetch(async (url,req) => {
+    assert.equal(req.headers.Authorization,h5.FB_H5_TOKEN)
+    if (url.endsWith('/v1/sport/theme')) return ok({ac:'url(untrusted)',hurl:'javascript:bad'})
+    assert.equal(url,h5.FB_H5_API_ORIGIN+'/language/static/list')
+    return ok([{libraryType:1,id:1,text:'足球'},{libraryType:7,id:1007,text:'大小'},
+      {libraryType:10,id:1002,text:'上半场'},{libraryType:4,id:1,text:'ignored'}])
+  },h5)
+  const theme = await readFeed({kind:'theme',lang:'CMN'},undefined,client)
+  assert.equal(theme.accent,'')
+  assert.equal(image(theme.background),'')
+  assert.deepEqual(await readFeed({kind:'dictionary',lang:'CMN'},undefined,client),
+    {sports:{1:'足球'},markets:{1007:'大小'},periods:{1002:'上半场'}})
+})
+
+test('tagged markets respect suspended events and tips only request the current match', async () => {
+  const client = gatewayFetch(async (url,req) => {
+    const body = JSON.parse(req.body)
+    if (url.endsWith('/listMarketGroup')) {
+      assert.deepEqual(body,{languageType:'CMN',matchId:1234,tag:'cs',oddsType:1})
+      return ok(event.mg)
+    }
+    assert.ok(url.endsWith('/match/tips'))
+    assert.deepEqual(body,{languageType:'CMN',matchIds:[1234],onlyOneMarket:false,oddsType:1})
+    return ok([{mid:1234,ops:[{nm:'Market',op:{na:'Team'},desc:'Sample <span>15</span>'}]}])
+  },h5)
+  const query = {lang:'CMN',id:1234}
+  const response = await readFeed({...query,kind:'markets',tag:'cs'},undefined,client)
+  assert.equal(markets({mg:response.groups,ss:2})[0].lines[0].options[0].odds,null)
+  const detail = normalizeEvent({...event,mg:[{...event.mg[0],tps:['h','p']}]},'detail')
+  assert.deepEqual(detail.tags,['h','p'])
+  assert.deepEqual(detail.markets[0].tags,detail.tags)
+  assert.deepEqual((await readFeed({...query,kind:'tips'},undefined,client)).tips,
+    [{id:1234,name:'Market',selection:'Team',reason:'Sample 15'}])
+  const football = {sid:1,markets:[{type:1000,period:1002},...[1000,1005,1007].map(type=>({type,period:1001}))]}
+  assert.deepEqual(firstMarkets(football).map(g=>g.type),[1000,1007,1005])
+})
+
+test('invalid tags and ids, unlisted user paths and merchant signing mode cannot query H5 content',async () => {
+  let calls = 0
+  const stub = ()=>{ calls++ }
+  const client = gatewayFetch(stub,h5)
+  for (const tag of ['__proto__','bad',null,['cs']]) {
+    await assert.rejects(readFeed({kind:'markets',id:12,tag,lang:'CMN'},undefined,client),/unavailable/)
+  }
+  assert.equal((await client('/api/v1/user/other',post)).status,404)
+  await assert.rejects(readFeed({kind:'tips',id:-1,lang:'CMN'},undefined,client),/unavailable/)
+  await assert.rejects(readFeed({kind:'balance',lang:'CMN'},undefined,gatewayFetch(stub)),/unavailable/)
+  assert.equal(calls,0)
 })

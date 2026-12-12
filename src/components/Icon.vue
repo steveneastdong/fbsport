@@ -17,6 +17,11 @@ defineProps({ name: String, size: { type: [Number, String], default: 20 } })
     <template v-else-if="name === 'check'"><path d="M5 12.5l4.5 4.5L19 7" /></template>
     <template v-else-if="name === 'smile'"><circle cx="12" cy="12" r="9" /><path d="M8.5 14a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></template>
     <template v-else-if="name === 'info'"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></template>
+    <template v-else-if="name === 'pause'"><path d="M8 5v14M16 5v14" stroke-width="3" /></template>
+    <template v-else-if="name === 'pip'"><rect x="2" y="4" width="20" height="16" rx="2" /><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor" stroke="none" /></template>
+    <template v-else-if="name === 'muted'"><path d="M3 10v4h4l5 4V6l-5 4H3zM16 10l5 5M21 10l-5 5" /></template>
+    <template v-else-if="name === 'fullscreen'"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" /></template>
+    <template v-else-if="name === 'shrink'"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" /></template>
     <template v-else-if="name === 'play'"><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></template>
     <template v-else-if="name === 'back'"><path d="M15 5l-7 7 7 7" /></template>
     <template v-else-if="name === 'right'"><path d="M9 5l7 7-7 7" /></template>

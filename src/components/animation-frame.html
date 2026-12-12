@@ -1,0 +1,28 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<style>
+  html, body { margin:0; overflow:hidden }
+  iframe { display:block; border:0 }
+</style>
+<iframe title="Match tracker" referrerpolicy="no-referrer"></iframe>
+<script>
+  // Cross-site frames can have a different viewport scale under mobile emulation.
+  // Size the provider in the parent page's CSS pixels, independent of innerWidth.
+  const widget = document.querySelector('iframe')
+  window.addEventListener('message', event => {
+    const data = event.data
+    if (event.source === parent && data?.type === 'layout') {
+      widget.width = data.width
+      widget.height = data.height
+      if (!widget.hasAttribute('src')) widget.src = data.url
+    } else if (event.source === widget.contentWindow && data?.type === 'resize') {
+      parent.postMessage({ type:'resize', height:data.height }, '*')
+    }
+  })
+  function measure() {
+    parent.postMessage({ type:'viewport', width:innerWidth }, '*')
+  }
+  window.addEventListener('resize', measure)
+  measure()
+</script>

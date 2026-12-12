@@ -1,11 +1,22 @@
 <script setup>
-import { onMounted, watchEffect } from 'vue'
+import { onMounted, provide, watchEffect } from 'vue'
 import { i18n, LOCALES, t } from './i18n'
 import { useAppStore } from './stores/app'
+import { useMatchDetail } from './mock/useMatchDetail'
 import BetSlip from './components/BetSlip.vue'
 import NoticePopup from './components/NoticePopup.vue'
 
 const store = useAppStore()
+provide('matchUi', {
+  useMatchDetail,
+  get format() { return store.settings.oddsFormat },
+  get listMarket() { return store.settings.listMarket },
+  isFavorite: id => store.favorites.includes(id),
+  toggleFavorite: id => store.toggleFavorite(id),
+  selected: id => store.slipIds.has(id),
+  select: (matchId, id) => store.toggleSelection(matchId, id),
+  trend: sel => sel?.trend && store.now - sel.trendAt < 3000 ? sel.trend : '',
+})
 const mq = window.matchMedia('(prefers-color-scheme: dark)')
 
 function applyTheme() {

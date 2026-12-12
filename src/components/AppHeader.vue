@@ -39,7 +39,7 @@ function go(s) {
         </div>
       </transition>
     </div>
-    <BalanceChip />
+    <BalanceChip v-model:hidden="store.hideBalance" :balance="store.balance" @refresh="store.refreshBalance()" />
     <button class="icon-btn rec" :aria-label="$t('My Bets')" @click="router.push('/records')">
       <Icon name="records" :size="22" />
       <i v-if="store.pendingCount" class="dot">{{ store.pendingCount > 99 ? '99+' : store.pendingCount }}</i>

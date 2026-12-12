@@ -1,6 +1,5 @@
 <script setup>
-import { computed } from 'vue'
-import { useAppStore } from '../stores/app'
+import { computed, inject, ref, watch } from 'vue'
 import { formatOdds } from '../utils/odds'
 import Icon from './Icon.vue'
 
@@ -11,24 +10,34 @@ const props = defineProps({
   locked: Boolean,
   layout: { type: String, default: 'stack' }, // stack: 上下排列（列表）, row: 左右排列（详情）
 })
-const store = useAppStore()
-const active = computed(() => props.sel && store.slipIds.has(props.sel.id))
+const ui = inject('matchUi')
+const active = computed(() => props.sel && ui.selected?.(props.sel.id))
 const isLocked = computed(() => props.locked || !props.sel || props.sel.closed || props.sel.odds == null)
-const trend = computed(() => (props.sel?.trend && store.now - props.sel.trendAt < 3000 ? props.sel.trend : ''))
+const movement = ref('')
+const trend = computed(() => ui.trend ? ui.trend(props.sel) : movement.value)
+if (!ui.trend) {
+  watch([() => props.sel?.id, () => props.sel?.name, () => props.sel?.odds], ([id,name,price], [oldId,oldName,oldPrice], cleanup) => {
+    movement.value = ''
+    if (!price || !oldPrice || id !== oldId || name !== oldName || price === oldPrice) return
+    movement.value = price > oldPrice ? 'up' : 'down'
+    const timer = setTimeout(() => { movement.value = '' },3000)
+    cleanup(() => clearTimeout(timer))
+  })
+}
 
 function onClick() {
   if (isLocked.value) return
-  store.toggleSelection(props.matchId, props.sel.id)
+  ui.select?.(props.matchId, props.sel.id)
 }
 </script>
 
 <template>
-  <button class="odds" :class="[layout, { active, locked: isLocked, bare: !label }]" @click.stop="onClick">
+  <button class="odds" :disabled="!ui.select || isLocked" :aria-label="isLocked ? [label, $t('Suspended')].filter(Boolean).join(' ') : undefined" :class="[layout, { active, locked: isLocked, bare: !label }]" @click.stop="onClick">
     <template v-if="isLocked"><span v-if="label && layout === 'row'" class="label">{{ $t(label) }}</span><Icon name="lock" :size="15" /></template>
     <template v-else>
       <span v-if="label" class="label ellipsis">{{ $t(label) }}</span>
       <span class="val num" :key="sel.odds" :class="trend">
-        {{ formatOdds(sel.odds, store.settings.oddsFormat) }}
+        {{ formatOdds(sel.odds, ui.format) }}
         <i v-if="trend" class="arrow" :class="trend" />
       </span>
     </template>
@@ -48,6 +57,7 @@ function onClick() {
   width: 100%;
   min-width: 0;
 }
+.odds:disabled { cursor: default; opacity: 1; color: inherit; }
 .odds.stack {
   flex-direction: column;
   gap: 1px;

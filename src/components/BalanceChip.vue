@@ -1,29 +1,38 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useAppStore } from '../stores/app'
 import { formatMoney } from '../utils/odds'
 import Icon from './Icon.vue'
 
-defineProps({ dark: Boolean })
-const store = useAppStore()
-const money = computed(() => formatMoney(store.balance))
+const props = defineProps({
+  balance: [Number, String],
+  currency: { type: String, default: '¥' },
+  loading: Boolean,
+  error: Boolean,
+  lazy: Boolean,
+})
+const hidden = defineModel('hidden', { type: Boolean, required: true })
+defineEmits(['refresh'])
 const spinning = ref(false)
-function refresh() {
-  spinning.value = true
-  setTimeout(() => {
-    spinning.value = false
-    store.refreshBalance()
-  }, 600)
-}
+const money = computed(() => {
+  if (typeof props.balance === 'number') return formatMoney(props.balance)
+  const [int,dec] = (props.balance ?? '—').split('.')
+  return { int,dec }
+})
 </script>
 
 <template>
-  <div class="chip" :class="{ dark }">
-    <span class="cur">¥</span>
-    <span class="num amount" v-if="!store.hideBalance">{{ money.int }}<small>.{{ money.dec }}</small></span>
-    <span class="num amount" v-else>******</span>
-    <button @click="store.hideBalance = !store.hideBalance"><Icon :name="store.hideBalance ? 'eye-off' : 'eye'" :size="16" /></button>
-    <button @click="refresh" :class="{ spin: spinning }"><Icon name="refresh" :size="16" /></button>
+  <div class="chip">
+    <span v-if="currency" class="cur" :class="{ code: currency.length > 1 }">{{ currency }}</span>
+    <span v-if="hidden" class="num amount">******</span>
+    <span v-else-if="loading || error" role="status">{{ loading ? '…' : $t('Unavailable') }}</span>
+    <span v-else class="num amount" role="status">{{ money.int }}<small v-if="money.dec">.{{ money.dec }}</small></span>
+    <button :aria-label="$t(hidden ? 'Show balance' : 'Hide balance')" @click="hidden = !hidden">
+      <Icon :name="hidden ? 'eye-off' : 'eye'" :size="16" />
+    </button>
+    <button v-if="!lazy || !hidden" :aria-label="$t('Refresh')" :disabled="loading"
+      @click="spinning = true; $emit('refresh')" :class="{ spin: spinning }" @animationend="spinning = false">
+      <Icon name="refresh" :size="16" />
+    </button>
   </div>
 </template>
 
@@ -49,7 +58,9 @@ function refresh() {
   align-items: center;
   justify-content: center;
 }
+.cur.code { width: auto; padding-inline: 5px; border-radius: 10px; }
 .amount {
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
 }

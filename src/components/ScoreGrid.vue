@@ -6,7 +6,7 @@ const props = defineProps({ match: Object, market: Object })
 const columns = computed(() => {
   const groups = [[], [], []]
   for (const s of props.market.lines[0].sels) {
-    if (s.name === 'Other') continue
+    if (!/^\d+-\d+$/.test(s.name)) continue
     const [h,a] = s.name.split('-').map(Number)
     groups[h > a ? 0 : h === a ? 1 : 2].push(s)
   }
@@ -15,7 +15,7 @@ const columns = computed(() => {
     return sum(x) - sum(y)
   }))
 })
-const other = computed(() => props.market.lines[0].sels.find(s => s.name === 'Other'))
+const other = computed(() => props.market.lines[0].sels.filter(s => !/^\d+-\d+$/.test(s.name)))
 </script>
 <template>
   <div class="scores" @click.stop>
@@ -23,7 +23,7 @@ const other = computed(() => props.market.lines[0].sels.find(s => s.name === 'Ot
       <span class="ellipsis">{{ $t([match.home,'Draw',match.away][i]) }}</span>
       <OddsButton v-for="s in group" :key="s.id" :match-id="match.id" :sel="s" :label="s.name" :locked="match.locked" layout="row" />
     </div>
-    <OddsButton class="other" v-if="other" :match-id="match.id" :sel="other" label="Other" :locked="match.locked" />
+    <OddsButton class="other" v-for="s in other" :key="s.id" :match-id="match.id" :sel="s" :label="s.name" :locked="match.locked" />
   </div>
 </template>
 <style scoped>

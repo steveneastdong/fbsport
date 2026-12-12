@@ -69,7 +69,7 @@ function logout() {
       <button class="close-menu" :aria-label="$t('Close')" @click="emit('close')"><Icon name="close" :size="18" /></button>
       <div class="user">
         <div class="hi"><Icon name="user" :size="18" /> {{ $t('Hi, {name}', { name: store.user?.username }) }}</div>
-        <BalanceChip />
+        <BalanceChip v-model:hidden="store.hideBalance" :balance="store.balance" @refresh="store.refreshBalance()" />
       </div>
       <section v-if="esports" class="portals">
         <button @click="emit('close')"><Icon name="esport" /> {{ $t('Esports') }}</button>

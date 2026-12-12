@@ -1,87 +1,48 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAppStore } from '../stores/app'
-import { t } from '../i18n'
-import { hcpLabel, ouLabel, selectionLabel } from '../mock/data'
-import { formatLeft, formatTime } from '../utils/odds'
-import ScoreGrid from '../components/ScoreGrid.vue'
+import { formatLeft } from '../utils/odds'
 import Icon from '../components/Icon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
-import OddsButton from '../components/OddsButton.vue'
-import LiveTracker from '../components/LiveTracker.vue'
-import { getStatic, trackerSupported } from '../mock/engine'
+import MarketGroup from '../components/MarketGroup.vue'
+import FeedStatus from '../components/FeedStatus.vue'
 
 const route = useRoute()
 const router = useRouter()
-const store = useAppStore()
-store.ensureMatch(route.params.id)
-const match = computed(() => store.matchById(route.params.id))
+const ui = inject('matchUi')
+const tab = ref(route.query.tab || 'all')
+const switching = ref(false)
+const { match, siblings, tabs, markets:groups, tracker, now, formatStart, recordsPath, feed, panel } = ui.useMatchDetail(route,tab,switching)
 const finished = computed(() => match.value?.status === 'finished')
-const hasTracker = computed(() => !match.value?.outright && trackerSupported(getStatic(match.value?.id)))
 const showTracker = ref(true)
-
-const TABS = [
-  { key: 'all', label: 'All' },
-  { key: 'hot', label: 'Popular' },
-  { key: 'hcpou', label: 'Handicap & O/U' },
-  { key: 'cs', label: 'Correct Score' },
-  { key: 'goals', label: 'Goals' },
-  { key: 'half', label: 'Half' },
-  { key: 'corners', label: 'Corners' },
-  { key: 'cards', label: 'Bookings' },
-  { key: 'other', label: 'Other' },
-]
-const tab = ref(TABS.some((t) => t.key === route.query.tab) ? route.query.tab : 'all') // 列表卡片「角球 / 罚牌」直达
-// 详情页之间跳转时组件复用：按新路由重置分类
-watch(
-  () => [route.params.id, route.query.tab],
-  () => {
-    store.ensureMatch(route.params.id)
-    tab.value = TABS.some((t) => t.key === route.query.tab) ? route.query.tab : 'all'
-  },
-)
-// 选中的分类滚到可见区域（从卡片「角球 / 罚牌」直达时）
-watch(tab, () => nextTick(() => document.querySelector('.tabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' })), { immediate: true })
-// 「让球/大小」标签按项目取让球盘名（篮球让分、网球让局）
-const hcpTabLabel = computed(() => {
-  const name = (match.value?.markets.find((m) => m.id === 'hcpset') || match.value?.markets.find((m) => m.id === 'hcp'))?.name
-  if (!name && match.value?.markets.some(m => m.id === 'hcpmap')) return 'Map Handicap'
-  if (!name) return 'O/U' // 没有让球类盘口（如格斗）时只有大小
-  return name !== 'Handicap' ? `${name} & O/U` : 'Handicap & O/U'
-})
 const collapsed = ref(new Set())
 const pinned = ref([])
-const switching = ref(false)
-const siblings = computed(() => match.value && !match.value.outright
-  ? store.matches.filter(m => !m.outright && m.sportId === match.value.sportId && m.league === match.value.league
-    && (m.id === match.value.id || m.status !== 'finished')).sort((a,b) => a.startTime - b.startTime)
-  : [])
+const tabsBar = ref(null)
+const markets = computed(() => [...groups.value].sort((a,b) => pinned.value.indexOf(b.id) - pinned.value.indexOf(a.id)))
+
+function back() {
+  if (router.options.history.state.back) router.back()
+  else router.replace({ name:'home' })
+}
 function switchMatch(id) {
   switching.value = false
-  if (match.value.id !== id) router.replace({ name: 'match', params: { id } })
+  if (match.value.id !== id) router.replace({ name:'match', params:{ id } })
 }
-watch(() => route.params.id, () => {
+watch([() => route.params.id, () => route.query.tab], () => {
+  tab.value = route.query.tab || 'all'
   collapsed.value.clear()
   pinned.value = []
   showTracker.value = true
   switching.value = false
 })
-
-function inTab(key, list) {
-  if (key === 'hot') return list.filter((m) => ['hcpset', 'hcp', 'ou', '1x2', 'ml'].includes(m.id))
-  if (key === 'hcpou') return list.filter((m) => !m.cat && (m.group === 'hcp' || m.group === 'ou'))
-  if (key === 'corners' || key === 'cards' || key === 'goals' || key === 'half') return list.filter((m) => m.cat === key)
-  if (key === 'cs') return list.filter((m) => m.group === 'cs')
-  if (key === 'other') return list.filter((m) => !m.cat && (m.group === 'other' || m.group === 'win'))
-  return list
-}
-const markets = computed(() => {
-  if (!match.value) return []
-  return [...inTab(tab.value, match.value.markets)].sort((a, b) => pinned.value.indexOf(b.id) - pinned.value.indexOf(a.id))
-})
-// 只显示有盘口的分类（格斗、预测等没有波胆）
-const tabs = computed(() => (match.value ? TABS.filter((t) => t.key === 'all' || inTab(t.key, match.value.markets).length) : []))
+watch(tabs, list => {
+  if (list.length && !list.some(item => item.key === tab.value)) tab.value = 'all'
+}, { immediate:true })
+watch([tab,tabsBar], () => nextTick(() => {
+  const bar = tabsBar.value
+  const button = bar?.querySelector('.on')
+  if (button) bar.scrollLeft = button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2
+}))
 
 const allClosed = computed(() => markets.value.every(m => collapsed.value.has(m.id)))
 function toggleAll() {
@@ -93,41 +54,9 @@ function togglePin(id) {
   if (i >= 0) pinned.value.splice(i, 1)
   else pinned.value.push(id)
 }
-function toggle(id) {
-  const s = new Set(collapsed.value)
-  s.has(id) ? s.delete(id) : s.add(id)
-  collapsed.value = s
-}
-
-function heads(mk) {
-  const m = match.value
-  if (mk.id === 'outright') return []
-  const names = mk.lines[0].sels.map((s) => s.name).join(',')
-  if (names === 'home,draw,away') return [m.home, 'Draw', m.away]
-  if (names === 'home,none,away') return [m.home, 'No Goal', m.away]
-  if (names === 'home,away') return [m.home, m.away]
-  if (names === 'over,under') return ['Over', 'Under']
-  if (names === 'odd,even') return ['Odd', 'Even']
-  if (names === 'yes,no') return ['Yes', 'No']
-  return []
-}
-
-const SEL_TEXT = {
-  '1X': 'Home or Draw',
-  12: 'Home or Away',
-  X2: 'Draw or Away',
-  ...Object.fromEntries(['home', 'draw', 'away'].flatMap((a) => ['home', 'draw', 'away'].map((b) => [`${a}/${b}`, `${a[0].toUpperCase() + a.slice(1)}/${b[0].toUpperCase() + b.slice(1)}`]))),
-}
-function label(mk, s) {
-  if (mk.id === 'threeWay') return hcpLabel(s.name === 'away' ? -s.line : s.line)
-  if (mk.id === 'winBoth') return t(selectionLabel(match.value, mk, null, s))
-  if (mk.id.endsWith('Exact')) return s.name
-  if (mk.group === 'hcp') return t(hcpLabel(s.line))
-  if (mk.group === 'ou') return t((s.name === 'over' ? 'Over ' : 'Under ') + ouLabel(s.line))
-  if (mk.id === 'cs' || mk.group === 'outright' || mk.id === 'outright') return t(s.name)
-  if (SEL_TEXT[s.name]) return t(SEL_TEXT[s.name]) // 双重机会 / 半全场
-  if (mk.id === 'tg') return t('{n} Goals', { n: s.name })
-  return ''
+function setCollapsed(id, value) {
+  if (value) collapsed.value.add(id)
+  else collapsed.value.delete(id)
 }
 </script>
 
@@ -135,29 +64,32 @@ function label(mk, s) {
   <div v-if="match" class="detail" :class="{ 'theme-es': match.section === 'esports' }">
     <div class="hero">
       <div class="nav">
-        <button :aria-label="$t('Back')" @click="router.back()"><Icon name="back" :size="24" /></button>
-        <button class="lg ellipsis" :disabled="siblings.length < 2" @click="switching = !switching">
-          <i class="lg-badge" :style="{ background: match.leagueColor }" /><span class="ellipsis">{{ $t(match.league) }}</span>
+        <button :aria-label="$t('Back')" @click="back"><Icon name="back" :size="24" /></button>
+        <button class="lg ellipsis" :aria-expanded="switching" :disabled="siblings.length < 2" @click="switching = !switching">
+          <TeamLogo v-if="match.leagueLogo" :src="match.leagueLogo" :name="match.league" :size="18" />
+          <i v-else-if="match.leagueColor" class="lg-badge" :style="{ background: match.leagueColor }" /><span class="ellipsis">{{ $t(match.league) }}</span>
           <Icon v-if="siblings.length > 1" :name="switching ? 'up' : 'down'" :size="16" />
         </button>
-        <button @click="router.push('/records')"><Icon name="records" :size="22" /></button>
+        <button v-if="feed" :aria-label="$t('Favorites')" :aria-pressed="ui.isFavorite(match.id)"
+          @click="ui.toggleFavorite(match.id)"><Icon name="star" :size="20" /></button>
+        <button v-if="recordsPath" :aria-label="$t('My Bets')" @click="router.push(recordsPath)"><Icon name="records" :size="22" /></button>
       </div>
       <template v-if="switching">
         <div class="shade" @click="switching = false" />
         <div class="siblings">
           <button v-for="m in siblings" :key="m.id" :class="{ chosen: m.id === match.id }" @click="switchMatch(m.id)">
-            <span>{{ $t(m.home) }}</span><b>{{ m.score ? m.score.join(' - ') : formatTime(m.startTime) }}</b><span>{{ $t(m.away) }}</span>
+            <span>{{ $t(m.home) }}</span><b>{{ m.score ? m.score.join(' - ') : formatStart(m.startTime) }}</b><span>{{ $t(m.away) }}</span>
           </button>
         </div>
       </template>
       <div v-if="match.outright" class="out-hero">
         <div class="trophy"><Icon name="trophy" :size="34" /></div>
         <b>{{ $t(match.home) }}</b>
-        <small v-if="match.status === 'closed'">{{ $t('Season ended · {time}', { time: formatTime(match.startTime) }) }}</small>
-        <small v-else>{{ $t('Outright · Closes {time} · {left} left', { time: formatTime(match.startTime), left: formatLeft(match.startTime - store.now) }) }}</small>
+        <small v-if="match.status === 'closed'">{{ $t('Season ended · {time}', { time: formatStart(match.startTime) }) }}</small>
+        <small v-else>{{ $t('Outright · Closes {time} · {left} left', { time: formatStart(match.startTime), left: formatLeft(match.startTime - now) }) }}</small>
       </div>
       <div v-else class="vs">
-        <div class="t"><TeamLogo :name="match.home" :size="50" /><span>{{ $t(match.home) }}</span></div>
+        <div class="t"><TeamLogo :src="match.homeLogo" :name="match.home" :size="50" /><span>{{ $t(match.home) }}</span></div>
         <div class="mid">
           <template v-if="match.status === 'live' || finished">
             <small v-if="finished">{{ $t('FT') }}<template v-if="match.bo"> · BO{{ match.bo }}</template></small>
@@ -166,35 +98,39 @@ function label(mk, s) {
           </template>
           <template v-else>
             <small>{{ $t('Not started') }}</small>
-            <small class="num">{{ formatTime(match.startTime) }}</small>
+            <small class="num">{{ formatStart(match.startTime) }}</small>
             <b>VS</b>
           </template>
         </div>
-        <div class="t"><TeamLogo :name="match.away" :size="50" /><span>{{ $t(match.away) }}</span></div>
+        <div class="t"><TeamLogo :src="match.awayLogo" :name="match.away" :size="50" /><span>{{ $t(match.away) }}</span></div>
       </div>
-      <button v-if="match.status === 'live' && hasTracker" class="live-tag on" @click="showTracker = !showTracker">
+      <button v-if="tracker && !finished" :aria-expanded="showTracker" class="live-tag on" @click="showTracker = !showTracker">
         <Icon name="tv" :size="14" /> {{ $t('Live tracker') }} <Icon :name="showTracker ? 'up' : 'down'" :size="12" />
       </button>
       <div v-else-if="!match.outright && !finished" class="live-tag"><Icon name="tv" :size="14" /> {{ $t('No live stream') }}</div>
     </div>
 
     <!-- 实时追踪（滚球）/ 技术统计（完场） -->
-    <LiveTracker v-if="hasTracker && match.status === 'live' && showTracker" :match="match" />
-    <LiveTracker v-else-if="hasTracker && finished" :match="match" stats-only />
+    <component v-if="tracker && (finished || showTracker)"
+      :is="tracker.component" :key="match.id" v-bind="tracker.props" />
+    <FeedStatus v-if="feed" v-bind="feed" />
 
     <!-- 比分统计：分节比分 + 进球时间线 -->
-    <section v-if="match.periods?.length" class="card stats" :style="{ '--n': match.periods.length }">
-      <div class="st-row head">
-        <span>{{ finished ? $t('Result') : $t('Score') }}</span>
-        <span v-for="p in match.periods" :key="p.label">{{ $t(p.label) }}</span>
+    <section v-if="match.periods?.length || match.corners || match.cards || match.yellows || match.reds || match.events?.length" class="card stats">
+      <div v-if="match.periods?.length" class="period-table no-scrollbar" :style="{ '--n': match.periods.length }">
+        <div class="st-row head">
+          <span>{{ finished ? $t('Result') : $t('Score') }}</span>
+          <span v-for="p in match.periods" :key="p.label">{{ $t(p.label) }}</span>
+        </div>
+        <div v-for="(t, side) in [match.home, match.away]" :key="side" class="st-row">
+          <span class="ellipsis">{{ $t(t) }}</span>
+          <b v-for="p in match.periods" :key="p.label" class="num" :class="{ hi: p.score[side] > p.score[1 - side] }">{{ p.score[side] }}</b>
+        </div>
       </div>
-      <div v-for="(t, side) in [match.home, match.away]" :key="side" class="st-row">
-        <span class="ellipsis">{{ $t(t) }}</span>
-        <b v-for="p in match.periods" :key="p.label" class="num" :class="{ hi: p.score[side] > p.score[1 - side] }">{{ p.score[side] }}</b>
-      </div>
-      <div v-if="match.corners" class="counts">
-        <span>{{ $t('Corners') }} <b class="num">{{ match.corners[0] }} - {{ match.corners[1] }}</b></span>
-        <span>{{ $t('Bookings') }} <b class="num">{{ match.cards[0] }} - {{ match.cards[1] }}</b></span>
+      <div v-if="match.corners || match.cards || match.yellows || match.reds" class="counts">
+        <span v-if="match.corners">{{ $t('Corners') }} <b class="num">{{ match.corners.join(' - ') }}</b></span>
+        <span v-if="match.cards">{{ $t('Bookings') }} <b class="num">{{ match.cards.join(' - ') }}</b></span>
+        <span v-else-if="match.yellows">{{ $t('Yellow Cards') }} <b class="num">{{ match.yellows.join(' - ') }}</b></span>
         <span v-if="match.reds?.[0] + match.reds?.[1]">{{ $t('Red Cards') }} <b class="num">{{ match.reds[0] }} - {{ match.reds[1] }}</b></span>
       </div>
       <div v-if="match.events?.length" class="goals">
@@ -223,37 +159,26 @@ function label(mk, s) {
     </div>
 
     <div v-if="!match.outright && !finished" class="tabs-wrap">
-      <nav class="tabs no-scrollbar">
-        <button v-for="t in tabs" :key="t.key" :class="{ on: tab === t.key }" @click="tab = t.key">{{ $t(t.key === 'hcpou' ? hcpTabLabel : t.label) }}</button>
-        <button class="collapse" @click="toggleAll" :aria-label="$t('Toggle all')"><Icon :name="allClosed ? 'double-down' : 'double-up'" :size="16" /></button>
+      <nav ref="tabsBar" class="tabs no-scrollbar">
+        <button v-for="t in tabs" :key="t.key" :class="{ on: tab === t.key }" :aria-pressed="tab === t.key" @click="tab = t.key">{{ $t(t.label) }}</button>
+        <button v-if="markets.length" class="collapse" @click="toggleAll" :aria-label="$t('Toggle all')"><Icon :name="allClosed ? 'double-down' : 'double-up'" :size="16" /></button>
       </nav>
     </div>
 
     <div v-if="match.locked && !finished" class="locked-tip"><Icon name="lock" :size="14" /> {{ $t('Markets suspended, please wait') }}</div>
 
     <div v-if="!finished && match.status !== 'closed'" class="markets">
-      <section v-for="mk in markets" :key="mk.id" class="card mk">
-        <div class="mk-head" @click="toggle(mk.id)">
-          <b>{{ $t(mk.name) }}</b>
-          <button class="pin" :class="{ on: pinned.includes(mk.id) }" @click.stop="togglePin(mk.id)"><Icon name="top" :size="18" /></button>
-        </div>
-        <ScoreGrid v-if="mk.group === 'cs' && !collapsed.has(mk.id)" :match="match" :market="mk" />
-        <template v-else-if="!collapsed.has(mk.id)">
-          <div v-if="heads(mk).length" class="cols" :style="{ gridTemplateColumns: `repeat(${mk.cols}, 1fr)` }">
-            <span v-for="h in heads(mk)" :key="h" class="ellipsis">
-              <TeamLogo v-if="h === match.home || h === match.away" :name="h" :size="16" /> {{ $t(h) }}
-            </span>
-          </div>
-          <div v-for="(ln, i) in mk.lines" :key="i" class="grid" :style="{ gridTemplateColumns: `repeat(${mk.cols}, 1fr)` }">
-            <OddsButton v-for="s in ln.sels" :key="s.id" :match-id="match.id" :sel="s" :label="label(mk, s)" layout="row" :locked="match.locked" />
-          </div>
-        </template>
-      </section>
+      <component v-if="panel" :is="panel.component" v-bind="panel.props" />
+      <p v-else-if="!markets.length" class="empty">{{ $t('No markets available') }}</p>
+      <MarketGroup v-for="mk in markets" :key="mk.id" :match="match" :market="mk"
+        :collapsed="collapsed.has(mk.id)" @update:collapsed="setCollapsed(mk.id,$event)"
+        pinnable :pinned="pinned.includes(mk.id)" @pin="togglePin(mk.id)" />
       <div class="bottom-space" />
     </div>
   </div>
   <div v-else class="nf">
-    <p>{{ $t('Match not found or finished') }}</p>
+    <FeedStatus v-if="feed && (feed.loading || feed.error)" v-bind="feed" />
+    <p v-else>{{ $t('Match not found or finished') }}</p>
     <button @click="router.replace('/')">{{ $t('Back to home') }}</button>
   </div>
 </template>
@@ -304,9 +229,10 @@ function label(mk, s) {
   margin: 10px 12px 0;
   padding: 10px 12px;
 }
+.period-table { overflow-x: auto; }
 .st-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(var(--n), 46px);
+  grid-template-columns: minmax(94px, 1fr) repeat(var(--n), 48px);
   align-items: center;
   font-size: 13px;
   padding: 4px 0;
@@ -355,7 +281,7 @@ function label(mk, s) {
 }
 .shade { position: fixed; inset: 50px 0 0; background: #08133466; z-index: 35; }
 .siblings { position: absolute; top: 50px; left: 0; right: 0; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; z-index: 36; background: var(--card); padding: 8px; border-radius: 0 0 14px 14px; }
-.siblings button { display: grid; grid-template-columns: 1fr 92px 1fr; align-items: center; color: var(--text); width: 100%; padding: 15px 8px; gap: 6px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.siblings button { overflow-wrap: anywhere; display: grid; grid-template-columns: 1fr 92px 1fr; align-items: center; color: var(--text); width: 100%; padding: 15px 8px; gap: 6px; font-size: 13px; border-bottom: 1px solid var(--line); }
 .siblings .chosen { background: var(--hero); color: white; border-radius: 9px; }
 .tabs .collapse { position: sticky; right: -6px; background: var(--card); }
 .hero {
@@ -377,7 +303,10 @@ function label(mk, s) {
   display: inline-flex;
   color: #fff;
 }
+.nav [aria-pressed=true] { color: #ffd54f; }
+.nav [aria-pressed=true] :deep(path) { fill: currentColor; }
 .lg {
+  min-width: 0;
   flex: 1;
   text-align: center;
   font-weight: 600;
@@ -399,6 +328,8 @@ function label(mk, s) {
   padding: 8px 0;
 }
 .t {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -409,7 +340,8 @@ function label(mk, s) {
   text-align: center;
 }
 .mid {
-  width: 110px;
+  flex: 0 0 110px;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -424,8 +356,9 @@ function label(mk, s) {
 }
 .counts {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
-  padding: 8px 12px 0;
+  padding: 8px 0 0;
   font-size: 12px;
   color: var(--text-2);
 }
@@ -481,6 +414,7 @@ function label(mk, s) {
   padding: 10px 8px 6px;
 }
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -514,49 +448,12 @@ function label(mk, s) {
 .markets {
   padding: 0 8px;
 }
-.mk {
-  margin-bottom: 8px;
-  padding: 0 8px 8px;
-}
-.mk-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  font-size: 16px;
-  border-left: 3px solid var(--primary);
-  padding-left: 8px;
-  margin-left: -8px;
-  cursor: pointer;
-}
-.pin {
-  color: var(--text-3);
-  display: inline-flex;
-}
-.pin.on {
-  color: var(--primary);
-}
-.cols {
-  display: grid;
-  gap: 6px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-2);
-  padding: 2px 0 8px;
-}
-.cols span {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-}
-.grid {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 6px;
-}
+.empty { color: var(--text-2); text-align: center; padding: 20px 0; }
 .bottom-space {
   height: 80px;
+}
+.detail:has(:deep(.player.floating)) .bottom-space {
+  height: calc(165px + var(--safe-bottom));
 }
 .nf {
   padding: 120px 20px;
