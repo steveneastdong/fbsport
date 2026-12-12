@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build",
+    "build": "vite build --mode fb",
     "preview": "vite preview",
     "test": "node --test",
     "dev:fb": "vite --mode fb",
