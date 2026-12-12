@@ -1,0 +1,48 @@
+export default {
+  // 抽屉 / 设置
+  Language: '语言', Theme: '主题', Light: '浅色', Dark: '深色', System: '跟随系统',
+  'Odds format': '赔率类型', Decimal: '欧洲盘', 'Hong Kong': '香港盘', Malay: '马来盘', Indonesian: '印尼盘', American: '美式盘',
+  'Default market': '默认盘口', '1X2': '独赢', 'Handicap/OU': '让球/大小',
+  'Odds changes': '赔率变化', 'Accept better odds': '接受更好赔率', 'Accept any odds': '接受任意赔率', 'Accept no changes': '不接受变化',
+  'Cash-out changes': '提前结算偏好', 'Accept value changes': '接受金额变化',
+  'Hi, {name}': '您好，{name}', Results: '赛果', 'My Bets': '注单历史', Announcements: '公告', 'Sports Rules': '体育规则', 'Betting Guide': '投注教程', 'Log out': '退出登录',
+  // 头部 / 公告
+  Sports: '体育', Virtual: 'VR体育', Esports: '电竞',
+  'Important Notice': '重要公告', 'View all': '查看全部', 'Got it': '知道了',
+  // 比赛卡片
+  Handicap: '让球', 'O/U': '大/小', Draw: '和', 'Odd/Even': '单/双', Odd: '单', Even: '双', Home: '主', Away: '客', Yes: '是', No: '否',
+  'O {line}': '大 {line}', 'U {line}': '小 {line}', 'Over {0}': '大 {0}', 'Under {0}': '小 {0}',
+  'HT {h}-{a}': '半场 {h}-{a}', 'HT {0}{1}': '半场 {0}{1}', 'Goals {list}': '进球 {list}', 'More lines': '更多盘口',
+  FT: '完场', Live: '进行中', Ended: '已结束', 'GOAL!': '进球！', Lead: '领先', Racing: '比赛中', '1st': '第一', '2nd': '第二', '3rd': '第三',
+  '{n}s': '{n}秒',
+  '1st Half': '上半场', 'Half-time': '中场休息', '2nd Half': '下半场', 'End of Q{0}': '第{0}节结束', 'Q{0}': '第{0}节', 'Set {0}': '第{0}盘',
+  'Game {0}': '第{0}局', 'Map {0}': '第{0}图', 'Games {0}{1}': '局比分 {0}{1}', 'Games {0}-{1}': '局比分 {0}-{1}',
+  Winner: '冠军', Place: '前三', 'Over/Under': '大/小', Win: '独赢', 'Top 4': '前四', Relegation: '降级', 'Reach the Final': '晋级决赛',
+  // 投注单
+  'Bet Slip': '投注单', 'Parlay @{odds}': '串关 @{odds}', 'Balance: CNY {amount}': '余额：CNY {amount}',
+  Single: '单关', Parlay: '串关', '(same match)': '(同场比赛)', Suspended: '封盘', 'In-Play': '滚球',
+  'Limit {min}-{max}': '限额 {min}-{max}', 'To Win {amount}': '可赢 {amount}', 'To Win ¥{amount}': '可赢 ¥{amount}',
+  'Cancel reserve': '取消预约', '+Reserve': '+预约',
+  'Fills automatically when odds reach {odds}, valid for 30 min': '赔率达到 {odds} 时自动成交，有效期30分钟',
+  '{n}-Fold': '{n}串1', '{0}-Fold': '{0}串1', Max: '最大', 'Clear All': '全部清除', 'Confirming…': '确认中…',
+  'Place Bet': '投注', Reserve: '预约', 'Bet & Reserve': '投注并预约',
+  // 提示
+  'Balance refreshed': '余额已刷新', 'Market suspended': '盘口已封盘',
+  '{sel} is suspended, please remove it before betting': '{sel} 已封盘，请移除后再投注',
+  'Odds changed, please confirm and try again': '赔率已变化，请确认后重试',
+  'Please enter a stake': '请输入投注金额', 'Stake limit {min}-{max}': '投注限额 {min}-{max}', 'Insufficient balance': '余额不足',
+  '{n} bet(s) placed': '已投注 {n} 笔',
+  '{r} reserve bet(s) placed — fills when odds reach target': '已预约 {r} 笔 — 赔率达到目标时成交',
+  '{n} bet(s) placed, {r} reserve bet(s) placed — fills when odds reach target': '已投注 {n} 笔，已预约 {r} 笔 — 赔率达到目标时成交',
+  'Cash out not available': '暂不可提前结算', 'Match in progress': '比赛进行中', 'Cash out suspended': '提前结算已暂停',
+  'Bet not found': '未找到注单', 'Cannot cash out': '无法提前结算',
+  'Cash-out value changed to ¥{value}, please confirm again': '提前结算金额已变为 ¥{value}，请重新确认',
+  'Cashed out, ¥{value} credited': '已提前结算，¥{value} 已到账',
+  'Reserve bet expired, ¥{amount} refunded': '预约投注已过期，已退还 ¥{amount}',
+  'Reserve bet filled: {sel} @{odds}': '预约投注已成交：{sel} @{odds}',
+  'Reserve cancelled, ¥{amount} refunded': '预约已取消，已退还 ¥{amount}',
+  'Bet settled, payout ¥{amount}': '注单已结算，派彩 ¥{amount}',
+  '{n} bets settled, payout ¥{amount}': '{n} 笔注单已结算，派彩 ¥{amount}',
+  // 其他
+  '{h}h {m}m': '{h}小时{m}分',
+}

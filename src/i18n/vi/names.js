@@ -1,0 +1,22 @@
+// Tên đội / giải: giữ nguyên tiếng Anh, chỉ dịch tên giải VR và tiêu đề kèo vô địch.
+export default {
+  'Virtual Italy League': 'Giải Ý ảo',
+  'Virtual Spain League': 'Giải Tây Ban Nha ảo',
+  'Virtual Champions League': 'Cúp C1 ảo',
+  'Royal Turf Track': 'Trường đua Hoàng Gia',
+  'Starlight Dog Track': 'Trường đua chó Starlight',
+  'The International Outright': 'The International - Vô địch',
+  'Premier League Outright': 'Premier League - Vô địch',
+  'LaLiga Outright': 'LaLiga - Vô địch',
+  'Bundesliga Outright': 'Bundesliga - Vô địch',
+  'Serie A Outright': 'Serie A - Vô địch',
+  'A-League Outright': 'A-League - Vô địch',
+  'NBA Outright': 'NBA - Vô địch',
+  'CBA Outright': 'CBA - Vô địch',
+  'ATP Challenger Outright': 'ATP Challenger - Vô địch',
+  'LCK 2026 Spring Outright': 'LCK 2026 Spring - Vô địch',
+  'LPL 2026 Spring Outright': 'LPL 2026 Spring - Vô địch',
+  'ESL Pro League Outright': 'ESL Pro League - Vô địch',
+  'KPL Spring Outright': 'KPL Spring - Vô địch',
+  'VCT Champions Tour Outright': 'VCT Champions Tour - Vô địch',
+}

@@ -1,0 +1,160 @@
+.blue-head { display: flex; align-items: center; justify-content: space-between; min-height: 50px; background: linear-gradient(120deg,var(--hero),var(--hero-2)); color: white; font-size: 16px; }
+.blue-head button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.day-strip { display: flex; overflow-x: auto; gap: 6px; padding: 6px 8px; background: var(--card); }
+.day-strip button { flex: 1 0 auto; padding: 8px 12px; font-size: 13px; color: var(--text-2); background: var(--cell); border-radius: 20px; }
+.day-strip button.on { background: var(--primary); color: white; }
+.load-more { width: 100%; padding: 16px; color: var(--primary); font-weight: 600; }
+:root {
+  --primary: #4c6fff;
+  --primary-weak: rgba(76, 111, 255, 0.12);
+  --hero: #1a3fd6;
+  --hero-2: #0b1f8a;
+  --bg: #eef0f5;
+  --card: #ffffff;
+  --cell: #f2f3f7;
+  --cell-active: var(--primary);
+  --text: #121a33;
+  --text-2: #5b6275;
+  --text-3: #9aa0b0;
+  --line: #e7e9ef;
+  --up: #e53935;
+  --down: #16a34a;
+  --odds-up: var(--up);
+  --odds-down: var(--down);
+  --win: #e53935;
+  --ok: #19a35b;
+  --shadow: 0 2px 10px rgba(20, 30, 70, 0.06);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-theme='dark'] {
+  --bg: #0f1118;
+  --card: #1a1d27;
+  --cell: #252935;
+  --text: #eef1f8;
+  --text-2: #a9afbf;
+  --text-3: #6c7385;
+  --line: #2a2e3a;
+  --shadow: none;
+  --hero: #1b2a6b;
+  --hero-2: #0c1338;
+}
+
+/* 电竞主题 */
+.theme-es {
+  --bg: #0a0b26;
+  --card: #14163d;
+  --cell: #1f2257;
+  --text: #f1f2ff;
+  --text-2: #b3b6dc;
+  --text-3: #6f73a6;
+  --line: #262a63;
+  --primary: #7b5cff;
+  --primary-weak: rgba(123, 92, 255, 0.18);
+  --shadow: none;
+  --hero: #3a1d8f;
+  --hero-2: #12103a;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  max-width: 540px;
+  margin: 0 auto;
+  min-height: 100vh;
+  position: relative;
+  background: var(--bg);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-family: 'DIN Alternate', 'Roboto', -apple-system, sans-serif;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 绿涨红跌 */
+html[data-rise='green'] {
+  --odds-up: var(--down);
+  --odds-down: var(--up);
+}
+
+/* 赔率闪烁 */
+@keyframes flash-up {
+  0%, 60% { color: var(--odds-up); }
+}
+@keyframes flash-down {
+  0%, 60% { color: var(--odds-down); }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: transform 0.25s ease;
+}
+.slide-up-enter-from,
+.slide-up-leave-to {
+  transform: translateY(100%);
+}
+.slide-left-enter-active,
+.slide-left-leave-active {
+  transition: transform 0.25s ease;
+}
+.slide-left-enter-from,
+.slide-left-leave-to {
+  transform: translateX(-100%);
+}
