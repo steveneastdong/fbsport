@@ -4,13 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "vite --mode fb",
     "build": "vite build --mode fb",
-    "preview": "vite preview",
+    "preview": "vite preview --mode fb",
     "test": "node --test",
     "dev:fb": "vite --mode fb",
     "build:fb": "vite build --mode fb",
-    "preview:fb": "vite preview --mode fb --outDir dist-fb"
+    "preview:fb": "vite preview --mode fb",
+    "dev:demo": "vite --mode demo --host",
+    "build:demo": "vite build --mode demo",
+    "preview:demo": "vite preview --mode demo"
   },
   "dependencies": {
     "hls.js": "^1.7.5",

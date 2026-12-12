@@ -1,2 +1,2 @@
-if (import.meta.env.MODE === 'fb') import('./fb/main.js')
-else import('./demo.js')
+if (import.meta.env.MODE === 'demo') import('./demo.js')
+else import('./fb/main.js')

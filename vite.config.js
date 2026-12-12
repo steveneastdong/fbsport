@@ -4,9 +4,9 @@ import { createGateway } from './server/fb.js'
 import { mountLive } from './server/live.js'
 
 export default defineConfig(({ mode }) => {
-  const fb = mode === 'fb'
+  const fb = mode !== 'demo'
   function mount(server) {
-    const gateway = createGateway(loadEnv(mode, process.cwd(), 'FB_'))
+    const gateway = createGateway(loadEnv('fb', process.cwd(), 'FB_'))
     server.middlewares.use(gateway)
     mountLive(server.httpServer, gateway.livePage)
   }
@@ -15,6 +15,6 @@ export default defineConfig(({ mode }) => {
     base: './',
     server: { port: fb ? 5190 : 5173, ...(fb && {host: '127.0.0.1', cors: false}) },
     preview: fb ? {host: '127.0.0.1', cors: false} : {},
-    build: fb ? {outDir: 'dist-fb'} : {},
+    build: { outDir: fb ? 'dist' : 'dist-demo' },
   }
 })

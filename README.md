@@ -1,8 +1,8 @@
 # StarSpeed Sports H5
 
-A mobile sports front end built with Vue 3, Vite and Pinia. The default demo runs locally with simulated data.
+A mobile sports front end built with Vue 3, Vite and Pinia. Development, builds and previews default to the read-only FB client.
 
-[FB 测试环境接入说明](docs/FB-API.md) · `npm run dev:fb` starts an isolated, read-only H5 client and a local gateway. In H5 mode it uses an authorized test session. Merchant signing remains available in data mode.
+Configure the local gateway in `.env.fb.local` using the [FB setup guide](docs/FB-API.md). H5 mode uses an authorized session. Data mode supports merchant signing.
 
 ```bash
 npm install
@@ -10,13 +10,17 @@ npm run dev
 # Run checks separately
 npm test
 npm run build
+npm run preview
 ```
 
-Demo account: `demo` / `123456`
+`npm run build` writes the FB client to `dist/`. Both `dev` and `preview` run the local gateway. Production hosting must also route `/api/`, WebSocket `/api/live` and proxied `/media/hls/` requests to a backend. The existing `:fb` commands remain available.
 
 [H5 功能对照与实施记录](docs/H5-GAP-ANALYSIS.md)
 
 ## Mobile demo
+
+For simulated data use `npm run dev:demo`, `npm run build:demo` and `npm run preview:demo`. Demo builds go to `dist-demo/`. Sign in with `demo` / `123456`.
+
 - `#/bet` opens the sports home. Search spans sports and esports. The early calendar covers a sampled 72-hour schedule, with dates grouped by local midnight.
 - The insights panel summarizes simulated home fixtures. There is no prediction service.
 - Historical records use settlement time and the odds format at submission. Legacy data falls back to creation time and decimal odds.

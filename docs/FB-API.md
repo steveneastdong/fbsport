@@ -7,11 +7,11 @@
 1. 将 `.env.fb.example` 复制为 `.env.fb.local`，已有文件可直接编辑。选用下面一种模式即可。所有凭据均保留在本地服务端，切勿加 `VITE_` 前缀或提交到版本库。
    - **H5 客户端**　设置 `FB_API_MODE=h5`。由已有授权的商户测试后端调用 `/fb/data/api/v2/token/get`，将同一次响应的 `data.serverInfo.apiServerAddress` 和 `data.token` 分别填到 `FB_H5_API_ORIGIN`、`FB_H5_TOKEN`。无需在本机配置商户密钥。服务地址使用授权后端返回的 HTTPS 源地址，不包含接口路径、账号、查询参数或片段。代理仅向服务端配置的域名发送 Token，不接受浏览器指定的上游地址，禁止重定向。超过两小时未请求会导致会话失效。收到授权失败时，停止轮询并清除缓存，需要更新授权会话、重启代理并刷新页面。
    - **商户数据服务**　设置 `FB_API_MODE=data`，填写 FB 测试环境的 `FB_MERCHANT_ID` 和 `FB_MERCHANT_API_SECRET`。多币种商户还需填写数字 `FB_CURRENCY_ID`。未指定模式时兼容原有商户配置。
-2. 运行 `npm run dev:fb`，刷新配置时重启该进程。默认访问 [本机 H5](http://127.0.0.1:5190/#/bet)。页面顶部显示只读标识。
+2. 运行 `npm run dev`，刷新配置时重启该进程。默认访问 [本机 H5](http://127.0.0.1:5190/#/bet)。页面顶部显示只读标识。
 3. 核对滚球、今日、早盘、冠军、电竞筛选、单场详情及赛果。对照商户测试后台核验同一赛事 ID 的主客顺序、开赛时间、比分、玩法名称和锁盘状态。测试环境无赛事时可以切换球种或日期。
-4. 运行 `npm test` 验证离线合约样例。运行 `npm run build:fb` 后用 `npm run preview:fb` 验证构建产物。单独托管 `dist-fb` 静态文件无法提供签名代理。
+4. 运行 `npm test` 验证离线合约样例。运行 `npm run build` 将 FB 前端打包到 `dist/`，再用 `npm run preview` 启动带本地代理的预览。原来的 `dev:fb`、`build:fb`、`preview:fb` 命令继续可用。部署时还需提供同源 `/api/` 接口、`/api/live` WebSocket 和启用媒体代理时的 `/media/hls/` 服务。凭据保留在服务端。
 
-`npm run dev` 保留原模拟版功能和原有浏览器存储。接口版仅保存语言、主题、赔率显示格式和关注的赛事编号。两种模式使用独立入口，接口版不会加载模拟订单、余额或行情。
+模拟版使用 `npm run dev:demo` 启动，`npm run build:demo` 输出到 `dist-demo/`，通过 `npm run preview:demo` 预览。两种模式使用独立入口，接口版仅保存语言、主题、赔率显示格式和关注的赛事编号，不会加载模拟订单、余额或行情。
 
 ## H5 数据范围
 
